@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+
+# Build
+dist/
+.next/
+out/
+
+# Testing
+coverage/
+
+# Logs
+*.log
+
+# Original document
+PruebaTecnica_Productos_UPC.pdf
