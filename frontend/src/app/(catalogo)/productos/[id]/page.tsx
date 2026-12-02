@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { DeleteProduct } from "@/components/delete-product";
-import { Notice } from "@/components/notice";
 import { ProductListBackLink } from "@/components/product-list-back-link";
 import { catalog, formatDate } from "@/lib/catalog";
 import { productListHref, readProductList } from "@/lib/product-list";
@@ -12,7 +11,6 @@ export default async function ProductDetail({
 }: PageProps<"/productos/[id]">) {
   const { token, role } = await requireSession();
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const { resultado } = query;
   const list = readProductList(query);
   const product = await catalog.product(id, token);
   return (
@@ -28,7 +26,7 @@ export default async function ProductDetail({
           <div className="flex flex-wrap gap-3">
             <Link
               className="button primary"
-              href={`/productos/${product.id}/editar`}
+              href={productListHref(list, `/productos/${product.id}/editar`)}
             >
               Editar
             </Link>
@@ -40,15 +38,6 @@ export default async function ProductDetail({
           </div>
         )}
       </header>
-      {(resultado === "creado" || resultado === "editado") && (
-        <div className="mt-5">
-          <Notice success>
-            {resultado === "creado"
-              ? "Producto creado correctamente."
-              : "Cambios guardados correctamente."}
-          </Notice>
-        </div>
-      )}
       <section className="panel mt-6 p-6 sm:p-8">
         <h2 className="text-lg font-semibold">Clasificación</h2>
         <dl className="mt-5 grid gap-6 sm:grid-cols-3">

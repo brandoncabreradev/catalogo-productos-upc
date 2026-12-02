@@ -3,19 +3,22 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { saveProduct } from "@/lib/actions";
 import type { CategoryOption, Product } from "@/lib/catalog-types";
+import type { readProductList } from "@/lib/product-list";
 import { Notice } from "./notice";
 
 export function ProductForm({
   categories,
   product,
   cancelHref,
+  list,
 }: {
   categories: CategoryOption[];
   product?: Product;
-  cancelHref?: string;
+  cancelHref: string;
+  list: ReturnType<typeof readProductList>;
 }) {
   const [state, action, pending] = useActionState(
-    saveProduct.bind(null, product ? String(product.id) : null),
+    saveProduct.bind(null, product ? String(product.id) : null, list),
     {},
   );
   const [upc, setUpc] = useState(product?.upcCode ?? "");
@@ -107,9 +110,7 @@ export function ProductForm({
       <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-5">
         <Link
           className="button secondary"
-          href={
-            cancelHref ?? (product ? `/productos/${product.id}` : "/productos")
-          }
+          href={cancelHref}
         >
           Cancelar
         </Link>

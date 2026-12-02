@@ -10,6 +10,7 @@ import {
 import { catalog, formatDate } from "@/lib/catalog";
 import {
   productListHref,
+  productListMessages,
   productPageSizes,
   readProductList,
 } from "@/lib/product-list";
@@ -28,16 +29,16 @@ export default async function Products({
     total,
     totalPages,
   } = await catalog.products(token, list);
-  const deleted = params.resultado === "eliminado";
+  const { resultado } = params;
+  const result =
+    resultado === "creado" || resultado === "editado" || resultado === "eliminado"
+      ? resultado
+      : undefined;
   const canManage = role === "ADMIN";
   const actionClass = `${productActionClass} text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-blue-800`;
   if (page !== list.page) {
     redirect(
-      productListHref(
-        { ...list, page },
-        "/productos",
-        deleted ? "eliminado" : undefined,
-      ),
+      productListHref({ ...list, page }, "/productos", result),
     );
   }
   return (
@@ -60,9 +61,9 @@ export default async function Products({
           </Link>
         )}
       </header>
-      {deleted && (
+      {result && (
         <div className="mt-5">
-          <Notice success>Producto eliminado del catálogo.</Notice>
+          <Notice success>{productListMessages[result]}</Notice>
         </div>
       )}
       <section
@@ -197,7 +198,10 @@ export default async function Products({
                           <>
                             <Link
                               className={actionClass}
-                              href={`/productos/${product.id}/editar`}
+                              href={productListHref(
+                                list,
+                                `/productos/${product.id}/editar`,
+                              )}
                               prefetch={false}
                               aria-label="Editar producto"
                               title="Editar producto"

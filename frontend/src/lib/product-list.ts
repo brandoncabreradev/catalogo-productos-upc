@@ -1,4 +1,9 @@
 export const productPageSizes = [10, 25, 50] as const;
+export const productListMessages = {
+  creado: "Producto creado correctamente.",
+  editado: "Cambios guardados correctamente.",
+  eliminado: "Producto eliminado del catálogo.",
+};
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -18,7 +23,7 @@ export function readProductList({ buscar, pagina, tamano }: SearchParams) {
 export function productListHref(
   { search, page, pageSize }: ReturnType<typeof readProductList>,
   path = "/productos",
-  result?: "eliminado",
+  result?: keyof typeof productListMessages,
 ) {
   const params = new URLSearchParams();
   if (search) params.set("buscar", search);

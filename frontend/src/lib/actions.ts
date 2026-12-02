@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { api, ApiError } from "./api";
-import type { ActionState, Product, ProductInput } from "./catalog-types";
+import type { ActionState, ProductInput } from "./catalog-types";
 import { productListHref, readProductList } from "./product-list";
 import { clearSession, requireSession, saveSession } from "./session";
 
@@ -62,6 +62,7 @@ async function mutationError(error: unknown): Promise<ActionState> {
 
 export async function saveProduct(
   id: string | null,
+  list: ReturnType<typeof readProductList>,
   _previous: ActionState,
   form: FormData,
 ): Promise<ActionState> {
@@ -85,9 +86,8 @@ export async function saveProduct(
       message: "Completa la descripción, la categoría y la subcategoría.",
     };
   }
-  let product: Product;
   try {
-    product = await api<Product>(
+    await api(
       id === null ? "/products" : `/products/${id}`,
       {
         token,
@@ -99,7 +99,7 @@ export async function saveProduct(
     return mutationError(error);
   }
   redirect(
-    `/productos/${product.id}?resultado=${id === null ? "creado" : "editado"}`,
+    productListHref(list, "/productos", id === null ? "creado" : "editado"),
   );
 }
 

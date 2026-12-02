@@ -12,14 +12,15 @@ export default async function NewProduct({
     catalog.options(token),
     searchParams,
   ]);
-  const backHref = productListHref(readProductList(params));
+  const list = readProductList(params);
+  const backHref = productListHref(list);
   return (
     <>
       <header className="flex items-center gap-3">
         <ProductListBackLink href={backHref} />
         <h1 className="page-title">Nuevo producto</h1>
       </header>
-      <ProductForm categories={categories} cancelHref={backHref} />
+      <ProductForm categories={categories} cancelHref={backHref} list={list} />
     </>
   );
 }
