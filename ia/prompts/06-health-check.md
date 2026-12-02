@@ -55,7 +55,7 @@ La funcionalidad estaba pendiente de implementación.
 
 ## Prompt 02 - Implementación del Health Check
 
-[Pegar el prompt definitivo enviado a Codex.]
+El prompt definitivo de implementación no figura en el registro original. El plan enlazado documenta el resultado y las decisiones de la fase.
 
 ## Resultado de las consultas
 

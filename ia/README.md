@@ -12,7 +12,8 @@ Documentar de manera ordenada y transparente el uso de herramientas de inteligen
 | Herramienta | Propósito |
 |---|---|
 | ChatGPT | Herramienta de apoyo y consulta técnica para contrastar la interpretación de los requerimientos, evaluar alternativas y reforzar buenas prácticas de desarrollo. |
-| Cursor | Entorno de desarrollo con asistencia de inteligencia artificial para apoyar la implementación de funcionalidades, generación de código, identificación de errores, refactorización y revisión de código, siguiendo las decisiones técnicas establecidas por el desarrollador. |
+| Codex CLI | Agente de implementación y revisión del repositorio. Los registros lo identifican en el modelado, autenticación y roles, CRUD, frontend, paginación y salud. La fase 07 registra la auditoría y la preparación de la entrega con Codex. |
+| Cursor | Entorno de desarrollo con asistencia de IA para código y revisión, según el registro general original. Los documentos disponibles no atribuyen a Cursor prompts o cambios concretos por fase. |
 
 ## 3. Metodología de trabajo
 
@@ -54,6 +55,14 @@ Cada decisión será documentada según los siguientes criterios:
 
 Cada decisión incluirá su respectiva justificación técnica y, cuando corresponda, las pruebas realizadas para validar su funcionamiento.
 
-## 6. Paginación y acciones del catálogo
+## 6. Índice de fases
 
-Se usó Codex para contrastar el PDF con la implementación, añadir paginación y búsqueda en el servidor y mostrar las acciones de cada fila mediante SVG. La sección 9 del PDF motivó conservar la respuesta completa de `GET /products` y añadir una ruta paginada. El diálogo de eliminación y su Server Action se reutilizan en la tabla. Se comprobaron ambos roles, la validación de parámetros, los límites de página y la comunicación entre Next.js, NestJS y PostgreSQL.
+| Fase | Tema | Prompts y fuentes | Plan o registro |
+|---|---|---|---|
+| 01 | Modelo y carga inicial | [Prompts](prompts/01-hu01-modelado-base-datos.md) | [Plan](planes/01-hu01-modelado-base-datos.md) |
+| 02 | Autenticación y roles | [Prompts](prompts/02-autenticacion-y-roles.md) | [Plan](planes/02-autenticacion-y-roles.md) |
+| 03 | CRUD y Swagger | [Prompts](prompts/03-crud-productos.md) | [Plan](planes/03-crud-productos.md) |
+| 04 | Frontend | [Prompts](prompts/04-frontend.md) | [Plan](planes/04-frontend.md) |
+| 05 | Paginación y navegación | [Fuentes disponibles](prompts/05-paginacion.md) | [Decisiones registradas](planes/05-paginacion.md) |
+| 06 | Health Check | [Prompts](prompts/06-health-check.md) | [Plan](planes/06-health-check.md) |
+| 07 | Auditoría y preparación de la entrega | [Extractos](prompts/07-entrega.md) | [Alcance y cambios](planes/07-entrega.md) |
