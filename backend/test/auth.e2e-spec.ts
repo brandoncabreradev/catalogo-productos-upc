@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Delete,
-  Get,
-  INestApplication,
-  Patch,
-  Post,
-} from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -13,34 +6,16 @@ import { hash } from 'bcrypt';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
-import { Roles } from '../src/auth/auth.decorators';
+import { configureCors } from '../src/configure-cors';
 import { PrismaService } from '../src/database/prisma.service';
+import { Prisma } from '../src/generated/prisma/client';
 import { Role } from '../src/generated/prisma/enums';
 
-// Mutations for exercising the real guards without introducing the HU-02 CRUD.
-@Roles([Role.ADMIN, Role.MANAGER])
-@Controller('test-catalog')
-class TestCatalogController {
-  @Post()
-  create() {
-    return { action: 'create' };
-  }
-
-  @Patch(':id')
-  update() {
-    return { action: 'update' };
-  }
-
-  @Delete(':id')
-  remove() {
-    return { action: 'remove' };
-  }
-
-  @Roles([Role.ADMIN])
-  @Get('admin')
-  adminOnly() {
-    return { action: 'admin' };
-  }
+function prismaError(code: string) {
+  return new Prisma.PrismaClientKnownRequestError('Internal database details', {
+    code,
+    clientVersion: 'test',
+  });
 }
 
 describe('Autenticación y permisos del catálogo (e2e)', () => {
@@ -65,6 +40,23 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
     addedBy: 'origen',
     modifiedBy: 'origen',
   };
+  const input = {
+    upcCode: '000000000123',
+    upcDescription: 'Agua mineral',
+    categoryCode: 'BEB',
+    subCategoryCode: 'BEB-AGU',
+  };
+  const products = new Map([[product.id, product]]);
+  const create = jest.fn(
+    ({ data }: { data: Omit<typeof product, 'id' | 'subCategory'> }) => {
+      if ([...products.values()].some((row) => row.upcCode === data.upcCode)) {
+        throw prismaError('P2002');
+      }
+      const created = { id: 2, subCategory: product.subCategory, ...data };
+      products.set(created.id, created);
+      return created;
+    },
+  );
   let app: INestApplication<App>;
   let http: ReturnType<typeof request>;
   let adminToken: string;
@@ -81,7 +73,6 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
 
     const module = await Test.createTestingModule({
       imports: [AppModule],
-      controllers: [TestCatalogController],
     })
       .overrideProvider(ConfigService)
       .useValue({
@@ -95,23 +86,67 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
       .overrideProvider(PrismaService)
       .useValue({
         user: {
-          findUnique: ({ where }: { where: { username: string } }) =>
-            users.find(({ username }) => where.username === username) ?? null,
+          findUnique: ({
+            where,
+          }: {
+            where: { username?: string; id?: number };
+          }) =>
+            users.find(
+              (user) =>
+                where.username === user.username || where.id === user.id,
+            ) ?? null,
         },
         category: {
           findMany: () => [{ code: 'BEB', name: null }],
           findUnique: ({ where }: { where: { code: string } }) =>
             where.code === 'BEB' ? { subCategories } : null,
         },
+        subCategory: {
+          findUnique: ({
+            where,
+          }: {
+            where: { code: string; categoryCode: string };
+          }) =>
+            subCategories.find(
+              (sub) =>
+                where.code === sub.code &&
+                where.categoryCode === sub.categoryCode,
+            ) ?? null,
+        },
         product: {
-          findMany: () => [product],
+          findMany: () => [...products.values()],
           findUnique: ({ where }: { where: { id: number } }) =>
-            where.id === product.id ? product : null,
+            products.get(where.id) ?? null,
+          create,
+          update: ({
+            where,
+            data,
+          }: {
+            where: { id: number };
+            data: Partial<typeof product>;
+          }) => {
+            const previous = products.get(where.id);
+            if (!previous) throw prismaError('P2025');
+            if (
+              [...products.values()].some(
+                (row) => row.id !== where.id && row.upcCode === data.upcCode,
+              )
+            ) {
+              throw prismaError('P2002');
+            }
+            const updated = { ...previous, ...data, updatedDate: new Date() };
+            products.set(where.id, updated);
+            return updated;
+          },
+          delete: ({ where }: { where: { id: number } }) => {
+            if (!products.delete(where.id)) throw prismaError('P2025');
+          },
         },
       })
       .compile();
 
     app = module.createNestApplication();
+    configureCors(app, ' http://localhost:3001, https://catalogo.example ');
     await app.init();
     http = request(app.getHttpServer());
     adminToken = await login(admin.username);
@@ -224,26 +259,144 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
 
   it('aplica los permisos de rol y reserva las mutaciones al administrador', async () => {
     const bearer = { type: 'bearer' } as const;
-    for (const [token, allowed] of [
-      [managerToken, false],
-      [adminToken, true],
-    ] as const) {
+    await http.post('/products').send(input).expect(401);
+    await http
+      .post('/products')
+      .auth(managerToken, bearer)
+      .send(input)
+      .expect(403);
+    await http
+      .put('/products/1')
+      .auth(managerToken, bearer)
+      .send(input)
+      .expect(403);
+    await http.delete('/products/1').auth(managerToken, bearer).expect(403);
+    expect(products.get(product.id)).toEqual(product);
+  });
+
+  it('permite crear, consultar, editar y eliminar un producto con auditoría del servidor', async () => {
+    const bearer = { type: 'bearer' } as const;
+    const created = await http
+      .post('/products')
+      .auth(adminToken, bearer)
+      .send(input)
+      .expect(201);
+    const createdBody = created.body as {
+      id: number;
+      dateAdded: string;
+      updatedDate: string;
+    };
+    const path = `/products/${createdBody.id}`;
+    expect(created.body).toMatchObject({
+      ...input,
+      addedBy: admin.username,
+      modifiedBy: admin.username,
+      dateAdded: createdBody.updatedDate,
+    });
+    expect(createdBody.dateAdded).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+    );
+    await http
+      .get(path)
+      .auth(managerToken, bearer)
+      .expect(200, created.body as object);
+    const changed = { ...input, upcDescription: 'Agua mineral 1 L' };
+    const updated = await http
+      .put(path)
+      .auth(adminToken, bearer)
+      .send(changed)
+      .expect(200);
+    expect(updated.body).toMatchObject({
+      ...changed,
+      addedBy: admin.username,
+      modifiedBy: admin.username,
+      dateAdded: createdBody.dateAdded,
+    });
+    await http.delete(path).auth(adminToken, bearer).expect(204, '');
+    await http.get(path).auth(managerToken, bearer).expect(404);
+    await http.put(path).auth(adminToken, bearer).send(input).expect(404);
+    await http.delete(path).auth(adminToken, bearer).expect(404);
+  });
+
+  it('valida el cuerpo completo y protege la auditoría y la clasificación', async () => {
+    const bearer = { type: 'bearer' } as const;
+    for (const invalid of [
+      {},
+      { ...input, upcCode: 123456789012 },
+      { ...input, upcCode: '12345678901' },
+      { ...input, upcCode: '00000000012O' },
+      { ...input, upcCode: '000000000123\n' },
+      { ...input, upcDescription: '   ' },
+      { ...input, categoryCode: 'PAN' },
+      { ...input, subCategoryCode: 'SIN-SUB' },
+      { ...input, addedBy: 'usuario falso' },
+      { ...input, token: 'token en el cuerpo' },
+    ]) {
       await http
-        .post('/test-catalog')
-        .auth(token, bearer)
-        .expect(allowed ? 201 : 403);
-      await http
-        .patch('/test-catalog/1')
-        .auth(token, bearer)
-        .expect(allowed ? 200 : 403);
-      await http
-        .delete('/test-catalog/1')
-        .auth(token, bearer)
-        .expect(allowed ? 200 : 403);
-      await http
-        .get('/test-catalog/admin')
-        .auth(token, bearer)
-        .expect(allowed ? 200 : 403);
+        .post('/products')
+        .auth(adminToken, bearer)
+        .send(invalid)
+        .expect(400);
     }
+    await http
+      .put('/products/1')
+      .auth(adminToken, bearer)
+      .send({ upcCode: input.upcCode })
+      .expect(400);
+  });
+
+  it('traduce el UPC duplicado a 409 y oculta detalles de errores inesperados', async () => {
+    const bearer = { type: 'bearer' } as const;
+    const duplicate = { ...input, upcCode: product.upcCode };
+    const conflict = await http
+      .post('/products')
+      .auth(adminToken, bearer)
+      .send(duplicate)
+      .expect(409);
+    expect(conflict.body).toMatchObject({
+      message: 'El UPC ya existe en el catálogo.',
+    });
+    const created = await http
+      .post('/products')
+      .auth(adminToken, bearer)
+      .send(input)
+      .expect(201);
+    const id = (created.body as { id: number }).id;
+    await http
+      .put(`/products/${id}`)
+      .auth(adminToken, bearer)
+      .send(duplicate)
+      .expect(409);
+    await http.delete(`/products/${id}`).auth(adminToken, bearer).expect(204);
+
+    create.mockImplementationOnce(() => {
+      throw new Error('Detalle interno de PostgreSQL');
+    });
+    const unexpected = await http
+      .post('/products')
+      .auth(adminToken, bearer)
+      .send(input)
+      .expect(500);
+    expect(unexpected.body).toEqual({
+      statusCode: 500,
+      message: 'Internal server error',
+    });
+  });
+
+  it('autoriza preflight de los orígenes configurados', async () => {
+    const allowed = await http
+      .options('/products/1')
+      .set('Origin', 'http://localhost:3001')
+      .set('Access-Control-Request-Method', 'DELETE')
+      .set('Access-Control-Request-Headers', 'authorization')
+      .expect(204)
+      .expect('Access-Control-Allow-Origin', 'http://localhost:3001')
+      .expect('Access-Control-Allow-Headers', 'Authorization,Content-Type');
+    expect(allowed.headers['access-control-allow-methods']).toContain('DELETE');
+    const denied = await http
+      .options('/products/1')
+      .set('Origin', 'https://otro.example')
+      .set('Access-Control-Request-Method', 'DELETE');
+    expect(denied.headers['access-control-allow-origin']).toBeUndefined();
   });
 });

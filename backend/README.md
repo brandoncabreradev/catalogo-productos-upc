@@ -25,16 +25,59 @@
 
 Con PostgreSQL y la carga inicial listos, configura `JWT_SECRET` en el entorno del backend o en el `.env` de la raíz. Debe ser un secreto aleatorio de al menos 32 bytes. El valor de ejemplo del repositorio es un marcador y el backend lo rechaza. Puedes generar uno con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. `JWT_EXPIRES_IN` admite segundos o sufijos `s`, `m`, `h` y `d`. Su valor predeterminado es `1h`.
 
-Envía `POST /auth/login` con `Content-Type: application/json` y un cuerpo como `{"username":"manager@prueba.local","password":"Manager123!"}`. La respuesta es `200 OK` con `{ "accessToken": "..." }`. Envía el token con `Authorization: Bearer <accessToken>` en las consultas protegidas.
+Envía `POST /auth/login` con `Content-Type: application/json` y un cuerpo como `{"username":"manager@prueba.local","password":"Manager123!"}`. La respuesta es `200 OK` con `{ "accessToken": "..." }`. Envía el token con `Authorization: Bearer <accessToken>` en todas las operaciones protegidas.
 
-| Método y ruta | Roles |
+Los guards se aplican desde el backend. `@Roles` declara qué roles pueden acceder a una ruta. El manager solo puede acceder mediante `GET` o `HEAD`. Un token ausente, inválido o vencido produce `401`. Un usuario autenticado sin permiso recibe `403`.
+
+## Contrato del catálogo
+
+| Método y ruta | Roles | Respuesta de éxito |
+| --- | --- | --- |
+| `GET /products` | `ADMIN`, `MANAGER` | `200` con la lista de productos ordenada por ID |
+| `GET /products/:id` | `ADMIN`, `MANAGER` | `200` con el producto |
+| `POST /products` | `ADMIN` | `201` con el producto creado |
+| `PUT /products/:id` | `ADMIN` | `200` con el producto actualizado |
+| `DELETE /products/:id` | `ADMIN` | `204` sin cuerpo |
+| `GET /categories` | `ADMIN`, `MANAGER` | `200` con una lista de objetos `{code, name}`. El nombre puede ser nulo. |
+| `GET /categories/:categoryCode/subcategories` | `ADMIN`, `MANAGER` | `200` con una lista de objetos `{code, categoryCode}` |
+
+`POST` y `PUT` requieren los cuatro campos del siguiente cuerpo JSON. `PUT` reemplaza todos los campos editables. El UPC debe ser una cadena de 12 dígitos ASCII y conserva sus ceros iniciales.
+
+```json
+{
+  "upcCode": "000000000123",
+  "upcDescription": "Agua mineral",
+  "categoryCode": "BEB",
+  "subCategoryCode": "BEB-AGU"
+}
+```
+
+Las respuestas de producto incluyen esos campos más `id`, `dateAdded`, `updatedDate`, `addedBy` y `modifiedBy`. Las fechas se devuelven en UTC, por ejemplo `2026-01-15T14:30:00Z`. La edición conserva la fecha y el autor del alta. La eliminación es física. Si el producto vino del CSV, PostgreSQL conserva su fila de origen en `ImportRow` y deja su referencia al producto en nulo.
+
+| Código | Cuándo se devuelve |
 | --- | --- |
-| `GET /products` | `ADMIN`, `MANAGER` |
-| `GET /products/:id` | `ADMIN`, `MANAGER` |
-| `GET /categories` | `ADMIN`, `MANAGER` |
-| `GET /categories/:categoryCode/subcategories` | `ADMIN`, `MANAGER` |
+| `400` | Cuerpo inválido, campos adicionales o subcategoría que no pertenece a la categoría indicada |
+| `401` / `403` | Autenticación inválida o rol sin permiso, respectivamente |
+| `404` | Producto o categoría inexistente en una ruta de detalle, edición, eliminación o consulta de subcategorías |
+| `409` | Otro producto ya utiliza el UPC. PostgreSQL aplica la unicidad incluso si coinciden dos escrituras. |
+| `500` | Error inesperado, con un mensaje genérico |
 
-Los guards se aplican desde el backend. `@Roles` declara qué roles pueden acceder a una ruta. Las rutas protegidas sin ese decorador quedan reservadas al administrador, y el manager solo puede acceder mediante `GET` o `HEAD`. El CRUD de productos corresponde a la HU-02. Sus permisos de escritura se comprueban con rutas exclusivas de prueba. Un token ausente, inválido o vencido produce `401`. Un usuario autenticado sin permiso recibe `403`.
+## Swagger
+
+Con `NODE_ENV=development`, inicia el backend y abre `http://localhost:3000/docs`. La especificación JSON está en `/docs-json`. Para probar las rutas protegidas, ejecuta `POST /auth/login`, copia el `accessToken` y pégalo en **Authorize**. Swagger añade el prefijo `Bearer`.
+
+En PowerShell puedes iniciar el backend desde `backend/` con estos comandos.
+
+```powershell
+$env:NODE_ENV = 'development'
+npm run start:dev
+```
+
+Swagger queda deshabilitado en producción y cuando `NODE_ENV` no está definida.
+
+## CORS
+
+Define `CORS_ORIGINS` en el entorno del backend o en el `.env` de la raíz. Usa orígenes exactos separados por comas, sin rutas ni barras finales. Por ejemplo, `CORS_ORIGINS=http://localhost:3001,https://catalogo.example`. La API permite `Authorization` y `Content-Type` para esos orígenes. Una variable ausente o vacía deja CORS desactivado.
 
 ### Desviaciones del enunciado
 
@@ -45,7 +88,11 @@ Los guards se aplican desde el backend. `@Roles` declara qué roles pueden acced
 | Tokens con una expiración configurable | Limita el tiempo durante el cual se puede usar un token comprometido. El rol se fija al emitir el token y el cliente descarta el token al cerrar sesión. |
 | `Authorization: Bearer` para peticiones protegidas | Unifica el transporte del token y permite validarlo mediante Passport con independencia del cuerpo. |
 | Un mismo `401` para un usuario inexistente y una contraseña incorrecta | Evita revelar qué nombres de usuario están registrados. bcrypt compara la contraseña con el hash almacenado. |
-| CORS y almacenamiento de sesión en el navegador quedan para la integración con el frontend | El backend conserva su configuración de origen y el acceso al catálogo se decide mediante los guards. |
+| Eliminación mediante `DELETE /products/:id` | Mantiene las consultas GET libres de efectos y evita que un enlace o una precarga elimine un producto. |
+| Auditoría asignada por el servidor | Impide que el cliente suplante al autor o suministre fechas de alta y modificación. |
+| Validación del UPC mediante `409` en la API | La interfaz podrá mostrar el conflicto sin descargar todo el catálogo para detectar duplicados. |
+| Mensaje genérico en errores inesperados | Mantiene consultas, trazas y otros detalles internos fuera de la respuesta HTTP. |
+| CORS con lista explícita de orígenes | Permite la integración con Next.js sin habilitar el acceso desde cualquier origen. El almacenamiento de la sesión pertenece al frontend. |
 
 ## Description
 
