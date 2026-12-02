@@ -53,3 +53,7 @@ Cada decisión será documentada según los siguientes criterios:
 | Descartado | Propuestas que no cumplen con los requerimientos o criterios técnicos establecidos. |
 
 Cada decisión incluirá su respectiva justificación técnica y, cuando corresponda, las pruebas realizadas para validar su funcionamiento.
+
+## 6. Paginación y acciones del catálogo
+
+Se usó Codex para contrastar el PDF con la implementación, añadir paginación y búsqueda en el servidor y mostrar las acciones de cada fila mediante SVG. La sección 9 del PDF motivó conservar la respuesta completa de `GET /products` y añadir una ruta paginada. El diálogo de eliminación y su Server Action se reutilizan en la tabla. Se comprobaron ambos roles, la validación de parámetros, los límites de página y la comunicación entre Next.js, NestJS y PostgreSQL.
