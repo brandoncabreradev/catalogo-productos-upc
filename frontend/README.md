@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+﻿# Frontend del catálogo UPC
 
-## Getting Started
+## Desarrollo local
 
-First, run the development server:
+1. Inicia PostgreSQL y el backend según el [README de la API](../backend/README.md). Aplica la migración y ejecuta la carga inicial para disponer de las cuentas de prueba.
+2. Desde `frontend/`, ejecuta `npm ci` y `npm run dev -- --port 3001`.
+3. Abre `http://localhost:3001`. El backend debe estar disponible en `http://localhost:3000`.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+`API_BASE_URL` permite cambiar esa URL. Configúrala en `frontend/.env.local` o en el entorno del proceso de Next.js. Es una variable del servidor.
+
+```dotenv
+API_BASE_URL=http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`npm run build` verifica la compilación y `npm run lint` ejecuta ESLint.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Sesión y permisos
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+El navegador envía el formulario a Next.js. Una Server Action llama a `POST /auth/login` y guarda el JWT en una cookie `HttpOnly`, `SameSite=Lax` y `Secure` en producción, con vencimiento alineado al token. El cierre de sesión borra la cookie. Cada consulta privada y acción de escritura verifica la sesión y llama a NestJS con `Authorization: Bearer`. Las llamadas salen del servidor de Next.js, por lo que este flujo funciona sin habilitar CORS para el navegador.
 
-## Learn More
+El frontend usa las declaraciones de rol y expiración del token para navegación y presentación. NestJS verifica su firma y aplica la autorización en cada solicitud. Las escrituras se limitan al administrador. Si el backend devuelve `401`, se solicita iniciar sesión de nuevo. El `403` muestra acceso restringido, el `404` comunica que el producto ya no está disponible y el `409` se muestra en el formulario sin descartar los cambios.
 
-To learn more about Next.js, take a look at the following resources:
+## Listado de productos
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+El Server Component de `/productos` solicita una página a `GET /products/paginated`. La búsqueda se ejecuta sobre todo el catálogo por UPC, descripción y códigos de clasificación. Por ejemplo, `/productos?buscar=agua&pagina=2&tamano=25` muestra la segunda página de coincidencias con 25 productos por página.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+El tamaño predeterminado es 10 y se puede cambiar a 25 o 50. Al buscar, limpiar el filtro o aplicar otro tamaño, la navegación vuelve a la primera página. El detalle conserva la URL del listado. Tras eliminar el último producto de una página, el listado vuelve a la última página disponible con el mismo filtro y tamaño.
 
-## Deploy on Vercel
+## Desviaciones del enunciado
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- La cookie reemplaza a `localStorage` para evitar que el token esté accesible a JavaScript del navegador. El secreto JWT pertenece únicamente al backend.
+- Los formularios envían los cuatro campos editables. NestJS determina la auditoría y es la fuente de verdad para detectar UPC duplicados.
+- La edición usa `PUT` y la eliminación usa `DELETE` con confirmación previa.
+- Las categorías y sus subcategorías se consultan al abrir el formulario. El selector solo muestra las subcategorías correspondientes y se limpia al cambiar de categoría.
