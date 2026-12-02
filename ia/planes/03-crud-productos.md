@@ -1,4 +1,4 @@
-# HU-02 - CRUD de productos
+# HU-02 - CRUD de productos y documentación de la API
 
 ## Herramienta utilizada
 
@@ -11,10 +11,14 @@ productos, garantizando la integridad de los datos,
 las validaciones y el cumplimiento de los permisos
 establecidos para cada rol.
 
+Incorporar documentación interactiva de la API mediante
+Swagger para facilitar las pruebas y la integración entre
+el backend y el frontend.
+
 ## Estrategia de implementación
 
 La implementación se realizó directamente a partir de
-los criterios técnicos establecidos en el prompt,
+los criterios técnicos establecidos en los prompts,
 reutilizando los componentes existentes del catálogo
 y los mecanismos de autenticación y autorización.
 
@@ -27,6 +31,7 @@ y los mecanismos de autenticación y autorización.
 - Gestión de los campos de auditoría desde el backend.
 - Configuración de CORS mediante variables de entorno.
 - Manejo controlado de excepciones.
+- Documentación de los contratos de la API mediante Swagger.
 
 ## Archivos creados y modificados
 
@@ -34,11 +39,35 @@ y los mecanismos de autenticación y autorización.
 |---|---|
 | catalog.controller.ts | Gestión de los endpoints del catálogo. |
 | catalog.service.ts | Lógica de negocio y operaciones CRUD. |
-| product-input.dto.ts | Validación de los datos de entrada. |
+| product-input.dto.ts | Validación y documentación de los datos de entrada. |
 | configure-cors.ts | Configuración de los orígenes permitidos. |
-| main.ts | Integración de la configuración CORS. |
+| configure-swagger.ts | Configuración de Swagger y OpenAPI. |
+| auth.controller.ts | Gestión y documentación del endpoint de autenticación. |
+| login.dto.ts | Validación y documentación de las credenciales. |
+| main.ts | Integración de las configuraciones CORS y Swagger. |
 | auth.e2e-spec.ts | Pruebas de autenticación, permisos y CRUD. |
-| README.md | Documentación de los contratos de la API. |
+| package.json | Gestión de las dependencias del backend. |
+| package-lock.json | Registro de las versiones de las dependencias. |
+| README.md | Documentación de los contratos y uso de la API. |
+
+## Documentación de la API con Swagger
+
+Como mejora complementaria, se solicitó la incorporación
+de Swagger mediante la integración oficial de NestJS.
+
+La implementación contempla:
+
+- Documentación interactiva disponible en `/docs`.
+- Especificación OpenAPI disponible en `/docs-json`.
+- Autenticación mediante Bearer Token.
+- Organización de endpoints por etiquetas.
+- Documentación de los DTO.
+- Descripción de los principales códigos de respuesta HTTP.
+- Habilitación exclusiva en el entorno de desarrollo.
+
+Esta incorporación permite consultar los contratos de la API
+y ejecutar solicitudes HTTP desde una interfaz interactiva,
+sin modificar la lógica de negocio existente.
 
 ## Evaluación de las propuestas
 
@@ -49,28 +78,42 @@ y los mecanismos de autenticación y autorización.
   y servicios.
 - Validación de los datos mediante DTO.
 - Manejo de conflictos de UPC mediante HTTP 409.
-- Restricción de las operaciones de escritura al
-  rol ADMIN.
+- Restricción de las operaciones de escritura al rol ADMIN.
 - Configuración de CORS mediante orígenes autorizados.
 - Incorporación de pruebas sobre los endpoints definitivos.
 - Conservación de las filas originales del CSV al eliminar
   productos importados.
+- Uso de la integración oficial de Swagger con NestJS.
+- Separación de la configuración de Swagger en un archivo
+  independiente.
+- Habilitación de Swagger únicamente en desarrollo.
 
 ### Requerimientos modificados
 
 | Requerimiento original | Implementación | Justificación |
 |---|---|---|
-| Eliminación mediante GET | Método DELETE | Respetar la semántica de los métodos HTTP y evitar modificaciones mediante solicitudes de lectura. |
-| Auditoría editable desde el cliente | Auditoría controlada por el backend | Garantizar la identificación del usuario responsable de las operaciones. |
+| Eliminación mediante GET | Método DELETE | Respetar la semántica HTTP y evitar modificaciones mediante solicitudes de lectura. |
+| Auditoría editable desde el cliente | Auditoría controlada por el backend | Identificar al usuario responsable de las operaciones. |
 | Exposición de errores internos | Respuestas de error controladas | Evitar revelar información interna de la aplicación. |
 | CORS desde cualquier origen | Orígenes configurables | Limitar los orígenes autorizados para las solicitudes desde navegadores. |
+
+### Mejoras adicionales
+
+| Mejora | Justificación |
+|---|---|
+| Swagger y OpenAPI | Facilitar la documentación, las pruebas y la integración de la API. |
+| Autenticación Bearer en Swagger | Permitir la prueba de los endpoints protegidos. |
+| Configuración independiente | Mantener separadas las responsabilidades del código. |
+| Swagger disponible únicamente en desarrollo | Evitar la exposición innecesaria de documentación en producción. |
 
 ### Propuestas descartadas
 
 No se registraron propuestas adicionales descartadas
-durante esta interacción.
+durante estas interacciones.
 
 ## Resultados reportados por Codex
+
+### Implementación del CRUD
 
 - Compilación exitosa.
 - Verificación de ESLint exitosa.
@@ -86,9 +129,22 @@ Las operaciones de verificación contra PostgreSQL se
 realizaron dentro de una transacción revertida para
 evitar modificaciones permanentes en los datos.
 
+### Implementación de Swagger
+
+- Compilación exitosa después de incorporar Swagger.
+- Verificación de ESLint exitosa.
+- 3 pruebas unitarias exitosas.
+- 10 pruebas E2E exitosas.
+- Verificación de disponibilidad de `/docs` y `/docs-json`
+  en el entorno de desarrollo.
+- Verificación de respuestas HTTP 404 en producción,
+  pruebas y cuando NODE_ENV no está definido.
+- Conservación de la lógica de negocio existente.
+
 ## Validación del desarrollador
 
-Pendiente de ejecutar las verificaciones locales.
+Pendiente de ejecutar las verificaciones locales
+del CRUD y la documentación interactiva de la API.
 
 ## Limitaciones y pendientes
 
@@ -97,6 +153,7 @@ Pendiente de ejecutar las verificaciones locales.
 - Validación de CORS desde el navegador.
 - Comprobación del flujo completo de gestión de productos
   mediante ambos roles.
+- Verificación manual de los endpoints mediante Swagger.
 
 ## Conclusión
 
@@ -104,6 +161,10 @@ Se implementaron las operaciones CRUD del catálogo,
 reutilizando los mecanismos de autenticación y autorización
 existentes y priorizando la integridad de los datos,
 la seguridad y la mantenibilidad del código.
+
+Se incorporó Swagger como mejora complementaria para
+facilitar la documentación, las pruebas y la integración
+de los servicios del backend.
 
 Las desviaciones respecto del enunciado se documentan
 para justificar las decisiones técnicas durante
