@@ -1,0 +1,73 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+}
+
+enum ImportStatus {
+  IMPORTED
+  DUPLICATE
+  PENDING
+}
+
+model Category {
+  code          String        @id
+  name          String?
+  subCategories SubCategory[]
+}
+
+model SubCategory {
+  code         String    @id
+  categoryCode String
+  category     Category  @relation(fields: [categoryCode], references: [code])
+  products     Product[]
+
+  @@index([categoryCode])
+}
+
+model Product {
+  id              Int         @id @default(autoincrement())
+  upcCode         String      @unique @db.VarChar(12)
+  upcDescription  String
+  subCategoryCode String
+  subCategory     SubCategory @relation(fields: [subCategoryCode], references: [code])
+  dateAdded       DateTime    @default(now()) @db.Timestamptz(3)
+  updatedDate     DateTime    @updatedAt @db.Timestamptz(3)
+  addedBy         String
+  modifiedBy      String
+  importRows      ImportRow[]
+
+  @@index([subCategoryCode])
+}
+
+model User {
+  id           Int    @id @default(autoincrement())
+  username     String @unique
+  passwordHash String
+  role         Role
+}
+
+model ImportRow {
+  id          Int          @id @default(autoincrement())
+  sourceHash  String
+  rowNumber   Int
+  sourceLine  Int
+  rawData     String       @db.Text
+  status      ImportStatus
+  reason      String?
+  productId   Int?
+  product     Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([sourceHash, rowNumber])
+  @@index([productId])
+}

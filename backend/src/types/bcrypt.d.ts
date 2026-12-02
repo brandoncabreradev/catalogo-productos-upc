@@ -1,0 +1,3 @@
+declare module 'bcrypt' {
+  export function hash(value: string, rounds: number): Promise<string>;
+}

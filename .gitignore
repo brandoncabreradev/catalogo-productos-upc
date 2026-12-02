@@ -17,3 +17,12 @@ coverage/
 
 # Original document
 PruebaTecnica_Productos_UPC.pdf
+
+# AI tooling
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+
+# Generated Prisma Client
+backend/src/generated/prisma/
