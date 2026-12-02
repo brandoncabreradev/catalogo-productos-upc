@@ -9,8 +9,18 @@ import type {
 } from "./catalog-types";
 
 export const catalog = {
-  products(token: string, { page, pageSize, search }: Pick<ProductPage, "page" | "pageSize"> & { search: string }) {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  products(
+    token: string,
+    {
+      page,
+      pageSize,
+      search,
+    }: Pick<ProductPage, "page" | "pageSize"> & { search: string },
+  ) {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
     if (search) params.set("search", search);
     return readCatalog<ProductPage>(`/products/paginated?${params}`, token);
   },

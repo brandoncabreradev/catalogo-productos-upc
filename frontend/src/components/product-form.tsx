@@ -8,9 +8,11 @@ import { Notice } from "./notice";
 export function ProductForm({
   categories,
   product,
+  cancelHref,
 }: {
   categories: CategoryOption[];
   product?: Product;
+  cancelHref?: string;
 }) {
   const [state, action, pending] = useActionState(
     saveProduct.bind(null, product ? String(product.id) : null),
@@ -105,7 +107,9 @@ export function ProductForm({
       <div className="mt-7 flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-5">
         <Link
           className="button secondary"
-          href={product ? `/productos/${product.id}` : "/productos"}
+          href={
+            cancelHref ?? (product ? `/productos/${product.id}` : "/productos")
+          }
         >
           Cancelar
         </Link>

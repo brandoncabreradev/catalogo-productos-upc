@@ -18,6 +18,31 @@ export class ProductResponseDto extends ProductInputDto {
   modifiedBy!: string;
 }
 
+export class ProductPageResponseDto {
+  @ApiProperty({ type: [ProductResponseDto] })
+  items!: ProductResponseDto[];
+
+  @ApiProperty({ type: 'integer', example: 124 })
+  total!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 1,
+    description: 'Página efectiva. Se ajusta a la última disponible.',
+  })
+  page!: number;
+
+  @ApiProperty({ type: 'integer', example: 10 })
+  pageSize!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    example: 13,
+    description: 'Cero cuando no hay resultados.',
+  })
+  totalPages!: number;
+}
+
 export class CategoryResponseDto {
   @ApiProperty({ example: 'BEB' })
   code!: string;

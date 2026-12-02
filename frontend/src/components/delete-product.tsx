@@ -1,19 +1,23 @@
 "use client";
-import { useActionState, useRef } from "react";
+import { useActionState, useId, useRef } from "react";
 import { deleteProduct } from "@/lib/actions";
 import type { readProductList } from "@/lib/product-list";
 import { Notice } from "./notice";
+import { ProductActionIcon, productActionClass } from "./product-action-icon";
 
 export function DeleteProduct({
   id,
   description,
   list,
+  iconOnly = false,
 }: {
   id: number;
   description: string;
   list: ReturnType<typeof readProductList>;
+  iconOnly?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const dialogTitle = useId();
   const [state, action, pending] = useActionState(
     deleteProduct.bind(null, String(id), list),
     {},
@@ -21,20 +25,28 @@ export function DeleteProduct({
   return (
     <>
       <button
-        className="button danger-outline"
+        type="button"
+        className={
+          iconOnly
+            ? `${productActionClass} text-red-700 hover:bg-red-50 focus-visible:outline-red-700`
+            : "button danger-outline"
+        }
+        aria-label={iconOnly ? "Eliminar producto" : undefined}
+        title={iconOnly ? "Eliminar producto" : undefined}
+        aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
-        Eliminar
+        {iconOnly ? <ProductActionIcon action="delete" /> : "Eliminar"}
       </button>
       <dialog
         ref={dialog}
-        aria-labelledby="delete-title"
+        aria-labelledby={dialogTitle}
         className="panel m-auto w-[calc(100%-2rem)] max-w-lg p-6 backdrop:bg-slate-950/55"
         onCancel={(event) => {
           if (pending) event.preventDefault();
         }}
       >
-        <h2 id="delete-title" className="text-xl font-semibold">
+        <h2 id={dialogTitle} className="text-xl font-semibold">
           Eliminar producto
         </h2>
         <p className="my-4 text-slate-600">

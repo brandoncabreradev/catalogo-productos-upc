@@ -50,6 +50,10 @@ El comando genera el cliente Prisma, compila el backend y carga `data/productos.
 
 Para validar el backend desde `backend/`, ejecuta `npm test -- --runInBand` y `npm run test:e2e -- --runInBand` después de generar el cliente.
 
+## Listado del catálogo
+
+El catálogo web muestra 10 productos por página de forma predeterminada y permite buscar en todos los registros. La API conserva el listado completo en `GET /products` según el PDF y expone `GET /products/paginated` para la tabla. Consulta el [contrato de la API](backend/README.md#listado-paginado) y el [README del frontend](frontend/README.md#listado-de-productos).
+
 ### Opcional: Adminer (cliente web)
 
 ```bash

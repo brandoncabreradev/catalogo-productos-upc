@@ -47,6 +47,10 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
     subCategoryCode: 'BEB-AGU',
   };
   const products = new Map([[product.id, product]]);
+  const pageCount =
+    jest.fn<(args: { where: Prisma.ProductWhereInput }) => number>();
+  const pageRows =
+    jest.fn<(args: Prisma.ProductFindManyArgs) => (typeof product)[]>();
   const create = jest.fn(
     ({ data }: { data: Omit<typeof product, 'id' | 'subCategory'> }) => {
       if ([...products.values()].some((row) => row.upcCode === data.upcCode)) {
@@ -85,6 +89,8 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
       })
       .overrideProvider(PrismaService)
       .useValue({
+        $transaction: (run: (tx: unknown) => unknown) =>
+          run({ product: { count: pageCount, findMany: pageRows } }),
         user: {
           findUnique: ({
             where,
@@ -155,6 +161,111 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  describe('GET /products/paginated', () => {
+    const path = '/products/paginated';
+    const bearer = { type: 'bearer' } as const;
+
+    beforeEach(() => {
+      pageCount.mockReset().mockReturnValue(23);
+      pageRows.mockReset().mockReturnValue([product]);
+    });
+
+    it('requires authentication and uses stable, bounded defaults', async () => {
+      await http.get(path).expect(401);
+      expect(pageCount).not.toHaveBeenCalled();
+      const response = await http
+        .get(path)
+        .auth(managerToken, bearer)
+        .expect(200);
+      expect(response.body).toMatchObject({
+        items: [{ id: 1, categoryCode: 'BEB' }],
+        total: 23,
+        page: 1,
+        pageSize: 10,
+        totalPages: 3,
+      });
+      expect(pageRows).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {},
+          orderBy: { id: 'asc' },
+          skip: 0,
+          take: 10,
+        }),
+      );
+    });
+
+    it('counts and reads the same full-catalog filter with literal search', async () => {
+      await http
+        .get(path)
+        .query({ page: 2, pageSize: 5, search: '  A%_  ' })
+        .auth(adminToken, bearer)
+        .expect(200);
+      const match = { contains: 'A\\%\\_', mode: 'insensitive' };
+      const where = {
+        OR: [
+          { upcCode: match },
+          { upcDescription: match },
+          { subCategoryCode: match },
+          { subCategory: { categoryCode: match } },
+        ],
+      };
+      expect(pageCount).toHaveBeenCalledTimes(1);
+      expect(pageCount).toHaveBeenCalledWith({ where });
+      expect(pageRows).toHaveBeenCalledTimes(1);
+      expect(pageRows).toHaveBeenCalledWith(
+        expect.objectContaining({ where, skip: 5, take: 5 }),
+      );
+    });
+
+    it('clamps an out-of-range page and handles empty results', async () => {
+      pageCount.mockReturnValue(20);
+      const response = await http
+        .get(path)
+        .query({ page: 3 })
+        .auth(adminToken, bearer)
+        .expect(200);
+      expect(response.body).toMatchObject({
+        page: 2,
+        totalPages: 2,
+        total: 20,
+      });
+      expect(pageRows).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 10, take: 10 }),
+      );
+      pageRows.mockClear();
+      pageCount.mockReturnValue(0);
+      await http
+        .get(path)
+        .query({ page: 3 })
+        .auth(adminToken, bearer)
+        .expect(200, {
+          items: [],
+          page: 1,
+          pageSize: 10,
+          total: 0,
+          totalPages: 0,
+        });
+      expect(pageRows).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      'page=0',
+      'page=1.5',
+      'page=2147483648',
+      'page=1&page=2',
+      'pageSize=51',
+      'pageSize=',
+      'pageSize=1e1',
+      'search=%00',
+      'search=a&search=b',
+      'unknown=1',
+      `search=${'a'.repeat(121)}`,
+    ])('rejects invalid query %s before hitting Prisma', async (query) => {
+      await http.get(`${path}?${query}`).auth(managerToken, bearer).expect(400);
+      expect(pageCount).not.toHaveBeenCalled();
+    });
   });
 
   async function login(username: string): Promise<string> {

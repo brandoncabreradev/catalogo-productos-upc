@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { DeleteProduct } from "@/components/delete-product";
 import { Notice } from "@/components/notice";
+import { ProductListBackLink } from "@/components/product-list-back-link";
 import { catalog, formatDate } from "@/lib/catalog";
 import { productListHref, readProductList } from "@/lib/product-list";
 import { requireSession } from "@/lib/session";
@@ -16,13 +17,13 @@ export default async function ProductDetail({
   const product = await catalog.product(id, token);
   return (
     <>
-      <Link className="back-link" href={productListHref(list)}>
-        Productos
-      </Link>
-      <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
-        <h1 className="page-title max-w-3xl break-words">
-          {product.upcDescription}
-        </h1>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <ProductListBackLink href={productListHref(list)} />
+          <h1 className="page-title min-w-0 max-w-3xl break-words">
+            {product.upcDescription}
+          </h1>
+        </div>
         {role === "ADMIN" && (
           <div className="flex flex-wrap gap-3">
             <Link

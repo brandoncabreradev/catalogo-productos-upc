@@ -33,7 +33,8 @@ Los guards se aplican desde el backend. `@Roles` declara qué roles pueden acced
 
 | Método y ruta | Roles | Respuesta de éxito |
 | --- | --- | --- |
-| `GET /products` | `ADMIN`, `MANAGER` | `200` con la lista de productos ordenada por ID |
+| `GET /products` | `ADMIN`, `MANAGER` | `200` con el arreglo completo de productos ordenado por ID |
+| `GET /products/paginated` | `ADMIN`, `MANAGER` | `200` con una página de productos y sus metadatos |
 | `GET /products/:id` | `ADMIN`, `MANAGER` | `200` con el producto |
 | `POST /products` | `ADMIN` | `201` con el producto creado |
 | `PUT /products/:id` | `ADMIN` | `200` con el producto actualizado |
@@ -61,6 +62,22 @@ Las respuestas de producto incluyen esos campos más `id`, `dateAdded`, `updated
 | `404` | Producto o categoría inexistente en una ruta de detalle, edición, eliminación o consulta de subcategorías |
 | `409` | Otro producto ya utiliza el UPC. PostgreSQL aplica la unicidad incluso si coinciden dos escrituras. |
 | `500` | Error inesperado, con un mensaje genérico |
+
+### Listado paginado
+
+Ejemplo de consulta `GET /products/paginated?page=2&pageSize=25&search=agua`.
+
+| Parámetro opcional | Validación | Predeterminado |
+| --- | --- | --- |
+| `page` | Entero entre 1 y 2147483647 | 1 |
+| `pageSize` | Entero entre 1 y 50 | 10 |
+| `search` | Hasta 120 caracteres tras recortar espacios. Busca un fragmento literal en el UPC, la descripción o los códigos de categoría y subcategoría, sin distinguir mayúsculas. | Sin filtro |
+
+La respuesta contiene `items` (arreglo de productos), `total` (coincidencias en todo el catálogo), `page` (página efectiva), `pageSize` y `totalPages`. Una página superior a la última se ajusta a la última disponible. Si no hay coincidencias, `items` es vacío, `page` es 1 y `total` y `totalPages` son 0. Los parámetros inválidos, repetidos o desconocidos producen `400`.
+
+Prisma ejecuta `count` y, si hay coincidencias, aplica `skip` y `take` con orden ascendente por ID. Ambas operaciones comparten una instantánea mediante una transacción de lectura repetible. Las escrituras entre solicitudes pueden desplazar registros entre páginas.
+
+La sección 9 del PDF pide el listado completo en `GET /products`. La tabla web puede recorrer todo el catálogo mediante la ruta paginada. Para los UPC duplicados del criterio HU-02.5, el formulario sigue usando la validación del backend y la restricción de unicidad de PostgreSQL.
 
 ## Swagger
 

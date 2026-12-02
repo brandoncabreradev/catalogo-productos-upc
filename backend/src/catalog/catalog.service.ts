@@ -10,6 +10,7 @@ import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { Role } from '../generated/prisma/enums';
 import type { ProductInputDto } from './product-input.dto';
+import type { ProductPageQueryDto } from './product-page-query.dto';
 
 const productWithCategory = {
   subCategory: { select: { categoryCode: true } },
@@ -42,6 +43,47 @@ export class CatalogService {
       orderBy: { id: 'asc' },
     });
     return products.map(presentProduct);
+  }
+
+  async listProductPage({ page, pageSize, search }: ProductPageQueryDto) {
+    // Prisma passes contains to LIKE/ILIKE. Escape SQL pattern characters.
+    const contains = search.replace(/[\\%_]/g, '\\$&');
+    const match = { contains, mode: 'insensitive' } as const;
+    const where: Prisma.ProductWhereInput = search
+      ? {
+          OR: [
+            { upcCode: match },
+            { upcDescription: match },
+            { subCategoryCode: match },
+            { subCategory: { categoryCode: match } },
+          ],
+        }
+      : {};
+
+    return this.prisma.$transaction(
+      async (tx) => {
+        const total = await tx.product.count({ where });
+        const totalPages = Math.ceil(total / pageSize);
+        const currentPage = Math.min(page, Math.max(1, totalPages));
+        const rows = total
+          ? await tx.product.findMany({
+              where,
+              include: productWithCategory,
+              orderBy: { id: 'asc' },
+              skip: (currentPage - 1) * pageSize,
+              take: pageSize,
+            })
+          : [];
+        return {
+          items: rows.map(presentProduct),
+          total,
+          page: currentPage,
+          pageSize,
+          totalPages,
+        };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    );
   }
 
   async getProduct(id: number) {

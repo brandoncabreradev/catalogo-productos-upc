@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   ValidationPipe,
 } from '@nestjs/common';
@@ -31,11 +32,13 @@ import type { AuthenticatedUser } from '../auth/jwt.strategy';
 import { Role } from '../generated/prisma/enums';
 import {
   CategoryResponseDto,
+  ProductPageResponseDto,
   ProductResponseDto,
   SubcategoryResponseDto,
 } from './catalog-response.dto';
 import { CatalogService } from './catalog.service';
 import { ProductInputDto } from './product-input.dto';
+import { ProductPageQueryDto } from './product-page-query.dto';
 
 type AuthenticatedRequest = Request & { user: AuthenticatedUser };
 const productInput = new ValidationPipe({
@@ -66,6 +69,24 @@ export class CatalogController {
   @ApiOkResponse({ type: [ProductResponseDto] })
   listProducts() {
     return this.catalog.listProducts();
+  }
+
+  @Get('products/paginated')
+  @ApiTags('Productos')
+  @ApiOperation({ summary: 'Buscar y paginar productos (ADMIN, MANAGER)' })
+  @ApiOkResponse({ type: ProductPageResponseDto })
+  @ApiBadRequestResponse({ description: 'Parámetros de consulta inválidos.' })
+  listProductPage(
+    @Query(
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      }),
+    )
+    query: ProductPageQueryDto,
+  ) {
+    return this.catalog.listProductPage(query);
   }
 
   @Get('products/:id')

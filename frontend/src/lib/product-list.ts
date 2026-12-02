@@ -3,11 +3,13 @@ export const productPageSizes = [10, 25, 50] as const;
 type SearchParams = Record<string, string | string[] | undefined>;
 
 export function readProductList({ buscar, pagina, tamano }: SearchParams) {
-  const page = typeof pagina === "string" && /^[0-9]+$/.test(pagina)
-    ? Number(pagina)
-    : 1;
+  const page =
+    typeof pagina === "string" && /^[0-9]+$/.test(pagina) ? Number(pagina) : 1;
   return {
-    search: typeof buscar === "string" ? buscar.replaceAll("\0", "").trim().slice(0, 120) : "",
+    search:
+      typeof buscar === "string"
+        ? buscar.replaceAll("\0", "").trim().slice(0, 120)
+        : "",
     page: page >= 1 && page <= 2147483647 ? page : 1,
     pageSize: productPageSizes.find((size) => String(size) === tamano) ?? 10,
   };

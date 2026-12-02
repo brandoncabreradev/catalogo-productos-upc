@@ -26,8 +26,11 @@ El Server Component de `/productos` solicita una página a `GET /products/pagina
 
 El tamaño predeterminado es 10 y se puede cambiar a 25 o 50. Al buscar, limpiar el filtro o aplicar otro tamaño, la navegación vuelve a la primera página. El detalle conserva la URL del listado. Tras eliminar el último producto de una página, el listado vuelve a la última página disponible con el mismo filtro y tamaño.
 
+La columna Acciones muestra un icono de consulta para ambos roles. El administrador también puede editar y abrir el diálogo de confirmación de eliminación desde la fila. La tabla conserva el desplazamiento horizontal en pantallas pequeñas.
+
 ## Desviaciones del enunciado
 
+- La tabla presenta todo el catálogo mediante páginas, según la mejora solicitada para el criterio HU-02.1 del PDF.
 - La cookie reemplaza a `localStorage` para evitar que el token esté accesible a JavaScript del navegador. El secreto JWT pertenece únicamente al backend.
 - Los formularios envían los cuatro campos editables. NestJS determina la auditoría y es la fuente de verdad para detectar UPC duplicados.
 - La edición usa `PUT` y la eliminación usa `DELETE` con confirmación previa.
