@@ -21,6 +21,32 @@
   <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
   [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
 
+## Autenticación y permisos del catálogo
+
+Con PostgreSQL y la carga inicial listos, configura `JWT_SECRET` en el entorno del backend o en el `.env` de la raíz. Debe ser un secreto aleatorio de al menos 32 bytes. El valor de ejemplo del repositorio es un marcador y el backend lo rechaza. Puedes generar uno con `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. `JWT_EXPIRES_IN` admite segundos o sufijos `s`, `m`, `h` y `d`. Su valor predeterminado es `1h`.
+
+Envía `POST /auth/login` con `Content-Type: application/json` y un cuerpo como `{"username":"manager@prueba.local","password":"Manager123!"}`. La respuesta es `200 OK` con `{ "accessToken": "..." }`. Envía el token con `Authorization: Bearer <accessToken>` en las consultas protegidas.
+
+| Método y ruta | Roles |
+| --- | --- |
+| `GET /products` | `ADMIN`, `MANAGER` |
+| `GET /products/:id` | `ADMIN`, `MANAGER` |
+| `GET /categories` | `ADMIN`, `MANAGER` |
+| `GET /categories/:categoryCode/subcategories` | `ADMIN`, `MANAGER` |
+
+Los guards se aplican desde el backend. `@Roles` declara qué roles pueden acceder a una ruta. Las rutas protegidas sin ese decorador quedan reservadas al administrador, y el manager solo puede acceder mediante `GET` o `HEAD`. El CRUD de productos corresponde a la HU-02. Sus permisos de escritura se comprueban con rutas exclusivas de prueba. Un token ausente, inválido o vencido produce `401`. Un usuario autenticado sin permiso recibe `403`.
+
+### Desviaciones del enunciado
+
+| Decisión del backend | Justificación |
+| --- | --- |
+| Login por `POST` con credenciales en JSON | Mantiene las contraseñas fuera de las URL, historiales y registros de acceso que guardan la ruta completa. |
+| HS256 con secreto privado del servidor | El cliente recibe el token firmado. El secreto queda bajo control de la API y el encabezado `X-Jwt-Secret` carece de efecto. |
+| Tokens con una expiración configurable | Limita el tiempo durante el cual se puede usar un token comprometido. El rol se fija al emitir el token y el cliente descarta el token al cerrar sesión. |
+| `Authorization: Bearer` para peticiones protegidas | Unifica el transporte del token y permite validarlo mediante Passport con independencia del cuerpo. |
+| Un mismo `401` para un usuario inexistente y una contraseña incorrecta | Evita revelar qué nombres de usuario están registrados. bcrypt compara la contraseña con el hash almacenado. |
+| CORS y almacenamiento de sesión en el navegador quedan para la integración con el frontend | El backend conserva su configuración de origen y el acceso al catálogo se decide mediante los guards. |
+
 ## Description
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
