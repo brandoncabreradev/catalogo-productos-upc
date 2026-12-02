@@ -79,6 +79,39 @@ Prisma ejecuta `count` y, si hay coincidencias, aplica `skip` y `take` con orden
 
 La sección 9 del PDF pide el listado completo en `GET /products`. La tabla web puede recorrer todo el catálogo mediante la ruta paginada. Para los UPC duplicados del criterio HU-02.5, el formulario sigue usando la validación del backend y la restricción de unicidad de PostgreSQL.
 
+## Monitoreo de salud HU-E2
+
+`GET /health` es público. Comprueba la conexión real de la API con PostgreSQL mediante `SELECT 1` en Prisma, con un límite de respuesta de 2 segundos. Ambos estados se documentan en Swagger.
+
+| HTTP | Respuesta JSON | Condición |
+| --- | --- | --- |
+| `200` | `{"api":"up","database":"up"}` | La API responde y PostgreSQL ejecuta la consulta. |
+| `503` | `{"api":"up","database":"down"}` | La conexión o consulta falla, o supera el límite de tiempo. |
+
+El cuerpo contiene únicamente los dos estados. Si la API está caída, el cliente recibe un error de conexión o un timeout. La comprobación mide conectividad y ejecutabilidad de la consulta, independientemente del estado de las migraciones y de la carga inicial.
+
+### Ejecución local
+
+Desde la raíz, configura `DATABASE_URL` con el puerto publicado de PostgreSQL y un `JWT_SECRET` de al menos 32 bytes en `.env`. Sigue el [README principal](../README.md#carga-inicial-del-catálogo) para instalar dependencias, migrar y cargar el catálogo. Luego ejecuta `npm run start:dev` desde `backend/` y consulta `http://localhost:3000/health`.
+
+### Ejecución con Docker Compose
+
+Con el mismo `JWT_SECRET` configurado en `.env`, ejecuta desde la raíz.
+
+```sh
+docker compose up -d --build backend
+docker compose ps backend db
+curl -i http://localhost:3000/health
+```
+
+`docker compose up -d` inicia PostgreSQL por defecto. Al solicitar el servicio `backend`, Compose activa su perfil y lo conecta a `db:5432` mediante la red interna. La URL usa los valores `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB`. Si contienen caracteres especiales para una URL, define `DOCKER_DATABASE_URL` en `.env` con las credenciales codificadas y el host `db:5432`. `BACKEND_PORT` cambia el puerto publicado en el host. La imagen recibe el secreto al iniciar el contenedor.
+
+El contenedor de la API comprueba `GET /health` cada 5 segundos y requiere HTTP `200`. PostgreSQL conserva su comprobación `pg_isready`. Las migraciones y la carga inicial se ejecutan desde el host como se indica en el README principal, usando el puerto publicado de PostgreSQL.
+
+Para probar una caída en un entorno local donde puedas interrumpir temporalmente PostgreSQL, ejecuta `docker compose stop db`. Comprueba el `503` y espera a que `docker compose ps backend` muestre `unhealthy`. Después ejecuta `docker compose start db` y confirma que la API vuelve a responder `200` y que Docker vuelve a mostrar `healthy`. Detener y reiniciar el servicio conserva el volumen `pgdata`.
+
+Ejecuta `npm test -- --runInBand` y `npm run test:e2e -- --runInBand` tras generar Prisma para comprobar también el acceso público, las respuestas ante fallo y el límite de tiempo.
+
 ## Swagger
 
 Con `NODE_ENV=development`, inicia el backend y abre `http://localhost:3000/docs`. La especificación JSON está en `/docs-json`. Para probar las rutas protegidas, ejecuta `POST /auth/login`, copia el `accessToken` y pégalo en **Authorize**. Swagger añade el prefijo `Bearer`.

@@ -12,6 +12,7 @@ export function configureSwagger(app: INestApplication): void {
     .addTag('Productos')
     .addTag('Categorías')
     .addBearerAuth()
+    .addTag('Salud')
     .build();
 
   SwaggerModule.setup('docs', app, () =>

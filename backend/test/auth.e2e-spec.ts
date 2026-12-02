@@ -65,6 +65,7 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
   let http: ReturnType<typeof request>;
   let adminToken: string;
   let managerToken: string;
+  const healthQuery = jest.fn<() => Promise<unknown>>();
 
   beforeAll(async () => {
     const passwordHash = await hash(password, 4);
@@ -89,6 +90,7 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
       })
       .overrideProvider(PrismaService)
       .useValue({
+        $queryRaw: healthQuery,
         $transaction: (run: (tx: unknown) => unknown) =>
           run({ product: { count: pageCount, findMany: pageRows } }),
         user: {
@@ -161,6 +163,46 @@ describe('Autenticación y permisos del catálogo (e2e)', () => {
 
   afterAll(async () => {
     await app?.close();
+  });
+
+  describe('GET /health', () => {
+    beforeEach(() => {
+      healthQuery.mockReset();
+    });
+
+    it('runs SELECT 1 and returns 200 without authentication', async () => {
+      healthQuery.mockResolvedValue([{ result: 1 }]);
+      await http
+        .get('/health')
+        .expect('Cache-Control', 'no-store')
+        .expect(200, { api: 'up', database: 'up' });
+      expect(healthQuery).toHaveBeenCalledTimes(1);
+      expect(healthQuery).toHaveBeenCalledWith(['SELECT 1']);
+    });
+
+    it('returns 503 without exposing the database error', async () => {
+      healthQuery.mockRejectedValue(new Error('Private connection error'));
+      await http.get('/health').expect(503, { api: 'up', database: 'down' });
+      healthQuery.mockResolvedValue([{ result: 1 }]);
+      await http.get('/health').expect(200, { api: 'up', database: 'up' });
+    });
+
+    it('times out a pending query and recovers when the query settles', async () => {
+      let complete!: (value: unknown) => void;
+      healthQuery.mockReturnValue(
+        new Promise((resolve) => (complete = resolve)),
+      );
+
+      await Promise.all([
+        http.get('/health').expect(503, { api: 'up', database: 'down' }),
+        http.get('/health').expect(503, { api: 'up', database: 'down' }),
+      ]);
+      expect(healthQuery).toHaveBeenCalledTimes(1);
+
+      complete([{ result: 1 }]);
+      await http.get('/health').expect(200, { api: 'up', database: 'up' });
+      expect(healthQuery).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('GET /products/paginated', () => {

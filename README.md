@@ -8,7 +8,7 @@ Las instrucciones completas están en **`PruebaTecnica_Productos_UPC.pdf`**.
 |---|---|
 | `PruebaTecnica_Productos_UPC.pdf` | Instrucciones, historias de usuario y criterios de evaluación |
 | `data/productos.csv` | Datos para la carga inicial |
-| `docker-compose.yml` | PostgreSQL 16 listo para usar |
+| `docker-compose.yml` | PostgreSQL 16 y perfiles opcionales para NestJS y Adminer |
 | `.env.example` | Variables de entorno de referencia |
 
 ## Levantar PostgreSQL
@@ -28,6 +28,12 @@ docker exec -it prueba-upc-db psql -U prueba -d productos_upc -c "select 1"
 Cadena de conexión: `postgresql://prueba:prueba123@localhost:5432/productos_upc`
 
 Dentro del contenedor, el CSV está disponible en `/data/productos.csv` (solo lectura).
+
+## Ejecutar NestJS
+
+Para ejecutar la API localmente, configura `DATABASE_URL` y un `JWT_SECRET` de al menos 32 bytes en el `.env` de la raíz. Completa la carga inicial y ejecuta `npm run start:dev` desde `backend/`.
+
+Para ejecutar la API en Docker, usa `docker compose up -d --build backend`. Compose activa el perfil del servicio solicitado y espera a que PostgreSQL esté saludable. Si ya ejecutas NestJS localmente en el puerto 3000, puedes usar `BACKEND_PORT=3002` en el `.env` para publicar el contenedor en ese puerto. Consulta el [README del backend](backend/README.md#monitoreo-de-salud-hu-e2) para ver el contrato y la comprobación de recuperación.
 
 ## Carga inicial del catálogo
 
