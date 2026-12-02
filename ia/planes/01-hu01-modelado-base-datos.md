@@ -151,5 +151,5 @@ La prueba E2E actual corresponde al endpoint inicial de
 NestJS. Las pruebas de los endpoints de negocio se
 incorporarán durante las siguientes historias de usuario.
 
-La compatibilidad con Node.js 22 y las pruebas de
+## La compatibilidad con Node.js 22 y las pruebas de
 concurrencia quedan pendientes de validación.
