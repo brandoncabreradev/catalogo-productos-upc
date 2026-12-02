@@ -26,6 +26,8 @@ El Server Component de `/productos` solicita una página a `GET /products/pagina
 
 El tamaño predeterminado es 10 y se puede cambiar a 25 o 50. Al buscar, limpiar el filtro o aplicar otro tamaño, la navegación vuelve a la primera página. El detalle conserva la URL del listado. Tras eliminar el último producto de una página, el listado vuelve a la última página disponible con el mismo filtro y tamaño.
 
+Al crear o editar un producto, el formulario vuelve al listado con un aviso de confirmación. Se conservan el filtro, la página y el tamaño. Si cambia el número de resultados, el listado ajusta la página al rango disponible.
+
 La columna Acciones muestra un icono de consulta para ambos roles. El administrador también puede editar y abrir el diálogo de confirmación de eliminación desde la fila. La tabla conserva el desplazamiento horizontal en pantallas pequeñas.
 
 ## Desviaciones del enunciado
