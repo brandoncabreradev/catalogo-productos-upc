@@ -143,8 +143,89 @@ evitar modificaciones permanentes en los datos.
 
 ## Validación del desarrollador
 
-Pendiente de ejecutar las verificaciones locales
-del CRUD y la documentación interactiva de la API.
+Se realizaron verificaciones locales del backend para
+comprobar el funcionamiento de las operaciones CRUD,
+las validaciones de datos, los permisos por rol y la
+documentación interactiva mediante Swagger.
+
+### Validaciones técnicas
+
+| Comando | Resultado |
+|---|---|
+| `npm run build` | Compilación exitosa. |
+| `npm test -- --runInBand` | 3 pruebas unitarias exitosas. |
+| `npm run test:e2e -- --runInBand` | 10 pruebas E2E exitosas. |
+| `npm run start:dev` | Servidor ejecutado correctamente. |
+
+### Validaciones del CRUD
+
+| Prueba | Resultado |
+|---|---|
+| Listado de productos | Exitoso |
+| Consulta individual de productos | Exitoso |
+| Creación de productos | Exitoso |
+| Actualización de productos | Exitoso |
+| Eliminación de productos | Exitoso |
+| Validación del UPC de 12 dígitos | Correcta |
+| Conservación de ceros iniciales del UPC | Correcta |
+| Validación de UPC duplicado | HTTP 409 |
+| Validación de campos obligatorios | HTTP 400 |
+| Validación de categoría y subcategoría | Correcta |
+| Consulta de un producto inexistente | HTTP 404 |
+| Registro de campos de auditoría | Correcto |
+
+### Validaciones de autenticación y permisos
+
+| Prueba | Resultado |
+|---|---|
+| Autenticación con rol ADMIN | Exitosa |
+| Autenticación con rol MANAGER | Exitosa |
+| Consulta de productos con ambos roles | Exitosa |
+| Creación de productos con ADMIN | Exitosa |
+| Edición de productos con ADMIN | Exitosa |
+| Eliminación de productos con ADMIN | Exitosa |
+| Intento de creación con MANAGER | HTTP 403 |
+| Intento de edición con MANAGER | HTTP 403 |
+| Intento de eliminación con MANAGER | HTTP 403 |
+| Solicitud sin token de autenticación | HTTP 401 |
+| Solicitud con token inválido | HTTP 401 |
+
+### Validaciones de Swagger
+
+| Prueba | Resultado |
+|---|---|
+| Acceso a `/docs` | Exitoso |
+| Acceso a `/docs-json` | Exitoso |
+| Visualización de los endpoints | Correcta |
+| Organización de endpoints por etiquetas | Correcta |
+| Documentación de los DTO | Correcta |
+| Autenticación mediante Bearer Token | Exitosa |
+| Ejecución de solicitudes desde Swagger | Exitosa |
+| Visualización de códigos de respuesta HTTP | Correcta |
+
+### Validaciones de integridad de datos
+
+| Prueba | Resultado |
+|---|---|
+| Conexión con PostgreSQL | Exitosa |
+| Persistencia de productos creados | Correcta |
+| Persistencia de modificaciones | Correcta |
+| Eliminación de registros de prueba | Correcta |
+| Conservación de los 109 productos originales | Correcta |
+
+### Conclusión de la validación
+
+Las verificaciones realizadas permitieron comprobar el
+funcionamiento de las operaciones CRUD, la integridad
+de los datos y las restricciones correspondientes a
+cada rol.
+
+La incorporación de Swagger facilitó la ejecución de
+pruebas y la revisión de los contratos de la API.
+
+Se acepta la implementación generada por Codex después
+de revisar las decisiones técnicas y comprobar el
+funcionamiento de las funcionalidades implementadas.
 
 ## Limitaciones y pendientes
 
